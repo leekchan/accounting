@@ -183,3 +183,26 @@ func TestFormatMoneyDecimal(t *testing.T) {
 	AssertEqual(t, accounting.FormatMoneyDecimal(decimal.New(-5000, 0)), "GBP (5,000)")
 	AssertEqual(t, accounting.FormatMoneyDecimal(decimal.New(0, 0)), "GBP --")
 }
+
+// TestFormatMoneyNegativeRoundsToZero verifies that a value whose magnitude
+// rounds to zero at the configured precision is formatted as zero, not with
+// the negative format (i.e. no misleading "-0.00").
+func TestFormatMoneyNegativeRoundsToZero(t *testing.T) {
+	ac := Accounting{Symbol: "$", Precision: 2}
+	AssertEqual(t, ac.FormatMoneyFloat64(-0.001), "$0.00")
+	AssertEqual(t, ac.FormatMoneyFloat64(-0.004), "$0.00")
+	AssertEqual(t, ac.FormatMoneyBigRat(big.NewRat(-1, 1000)), "$0.00")
+
+	// Custom zero/negative formats: a rounds-to-zero value must use FormatZero.
+	ac2 := Accounting{Symbol: "GBP", Precision: 2,
+		Format: "%s %v", FormatNegative: "%s (%v)", FormatZero: "%s --"}
+	AssertEqual(t, ac2.FormatMoneyFloat64(-0.001), "GBP --")
+
+	// European separators: rounds-to-zero negative is still zero.
+	ac3 := Accounting{Symbol: "€", Precision: 2, Thousand: ".", Decimal: ","}
+	AssertEqual(t, ac3.FormatMoneyFloat64(-0.004), "€0,00")
+
+	// Genuine negatives are unaffected.
+	AssertEqual(t, ac.FormatMoneyFloat64(-0.01), "-$0.01")
+	AssertEqual(t, ac2.FormatMoneyFloat64(-5000.0), "GBP (5,000.00)")
+}
