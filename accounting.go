@@ -97,12 +97,21 @@ func (accounting *Accounting) formatMoneyString(formattedNumber string) string {
 
 	formattedZero := FormatNumber(0, accounting.Precision, accounting.Thousand, accounting.Decimal)
 
-	if formattedNumber[0] == '-' {
-		format = accounting.FormatNegative
+	negative := strings.HasPrefix(formattedNumber, "-")
+	if negative {
 		formattedNumber = formattedNumber[1:]
-	} else if formattedNumber == formattedZero {
+	}
+
+	switch {
+	case formattedNumber == formattedZero:
+		// A value whose magnitude rounds to zero at the configured
+		// precision (e.g. -0.001 with Precision 2) must be treated as
+		// zero rather than negative. Checking the sign first would apply
+		// FormatNegative and produce a misleading "-0.00".
 		format = accounting.FormatZero
-	} else {
+	case negative:
+		format = accounting.FormatNegative
+	default:
 		format = accounting.Format
 	}
 
