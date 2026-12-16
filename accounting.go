@@ -2,6 +2,7 @@ package accounting
 
 import (
 	"math/big"
+	"strconv"
 	"strings"
 
 	"github.com/cockroachdb/apd"
@@ -16,7 +17,8 @@ type Accounting struct {
 	Format         string // simple format string allows control of symbol position (%v = value, %s = symbol) (default: %s%v)
 	FormatNegative string // format string for negative values (optional / default: strings.Replace(strings.Replace(accounting.Format, "-", "", -1), "%v", "-%v", -1))
 	FormatZero     string // format string for zero values (optional / default: Format)
-	isInitialized bool // is set to true if used via DefaultAccounting or NewAccounting
+	IndianGrouping bool   // group digits in pairs to the left of the last three (e.g. 12,34,567)
+	isInitialized  bool   // is set to true if used via DefaultAccounting or NewAccounting
 }
 
 
@@ -92,7 +94,8 @@ func (accounting *Accounting) init() {
 	}
 }
 
-func (accounting *Accounting) formatMoneyString(formattedNumber string) string {
+func (accounting *Accounting) formatMoneyString(x string) string {
+	formattedNumber := formatNumberString(x, accounting.IndianGrouping, accounting.Thousand, accounting.Decimal)
 	var format string
 
 	formattedZero := FormatNumber(0, accounting.Precision, accounting.Thousand, accounting.Decimal)
@@ -121,8 +124,7 @@ func (accounting *Accounting) FormatMoney(value interface{}) string {
 	if !accounting.isInitialized {
 		accounting.init()
 	}
-	formattedNumber := FormatNumber(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(numberString(value, accounting.Precision))
 }
 
 // FormatMoneyInt only supports int type value. It is faster than FormatMoney,
@@ -131,8 +133,7 @@ func (accounting *Accounting) FormatMoneyInt(value int) string {
 	if !accounting.isInitialized {
 		accounting.init()
 	}
-	formattedNumber := FormatNumberInt(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(padFraction(strconv.Itoa(value), accounting.Precision))
 }
 
 // FormatMoneyFloat64 only supports float64 value. It is faster than FormatMoney,
@@ -144,8 +145,7 @@ func (accounting *Accounting) FormatMoneyFloat64(value float64) string {
 	if !accounting.isInitialized {
 		accounting.init()
 	}
-	formattedNumber := FormatNumberFloat64(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(float64String(value, accounting.Precision))
 }
 
 // FormatMoneyBigRat only supports *big.Rat value. It is faster than FormatMoney,
@@ -154,8 +154,7 @@ func (accounting *Accounting) FormatMoneyBigRat(value *big.Rat) string {
 	if !accounting.isInitialized {
 		accounting.init()
 	}
-	formattedNumber := FormatNumberBigRat(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(value.FloatString(accounting.Precision))
 }
 
 // FormatMoneyBigDecimal only supports *apd.Decimal value. It is faster than FormatMoney,
@@ -164,14 +163,12 @@ func (accounting *Accounting) FormatMoneyBigDecimal(value *apd.Decimal) string {
 	if !accounting.isInitialized {
 		accounting.init()
 	}
-	formattedNumber := FormatNumberBigDecimal(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(bigDecimalString(value, accounting.Precision))
 }
 
 // FormatMoneyDecimal only supports decimal.Decimal value. It is faster than FormatMoney,
 // because it does not do any runtime type evaluation.
 func (accounting *Accounting) FormatMoneyDecimal(value decimal.Decimal) string {
 	accounting.init()
-	formattedNumber := FormatNumberDecimal(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(value.StringFixed(int32(accounting.Precision)))
 }

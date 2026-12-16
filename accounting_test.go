@@ -183,3 +183,24 @@ func TestFormatMoneyDecimal(t *testing.T) {
 	AssertEqual(t, accounting.FormatMoneyDecimal(decimal.New(-5000, 0)), "GBP (5,000)")
 	AssertEqual(t, accounting.FormatMoneyDecimal(decimal.New(0, 0)), "GBP --")
 }
+
+func TestIndianGrouping(t *testing.T) {
+	ac := DefaultAccounting("₹", 0)
+	AssertEqual(t, ac.FormatMoney(100000), "₹100,000")
+	ac.IndianGrouping = true
+	AssertEqual(t, ac.FormatMoney(99999), "₹99,999")
+	AssertEqual(t, ac.FormatMoney(100000), "₹1,00,000")
+	AssertEqual(t, ac.FormatMoney(1000000), "₹10,00,000")
+	AssertEqual(t, ac.FormatMoney(10000000), "₹1,00,00,000")
+	AssertEqual(t, ac.FormatMoneyInt(-123456789), "-₹12,34,56,789")
+	AssertEqual(t, ac.FormatMoneyInt(-12345), "-₹12,345")
+
+	ac = NewAccounting("INR", 2, "·", ",", "%v %s", "(%v %s)", "—")
+	ac.IndianGrouping = true
+	AssertEqual(t, ac.FormatMoney(0), "—")
+	AssertEqual(t, ac.FormatMoneyInt(1234567), "12·34·567,00 INR")
+	AssertEqual(t, ac.FormatMoneyFloat64(99999.999), "1·00·000,00 INR")
+	AssertEqual(t, ac.FormatMoneyBigRat(big.NewRat(-12345678, 10)), "(12·34·567,80 INR)")
+	AssertEqual(t, ac.FormatMoneyBigDecimal(apd.New(12345678, -1)), "12·34·567,80 INR")
+	AssertEqual(t, ac.FormatMoneyDecimal(decimal.New(12345678, -1)), "12·34·567,80 INR")
+}

@@ -84,6 +84,7 @@ type Accounting struct {
     Format         string // simple format string allows control of symbol position (%v = value, %s = symbol) (default: %s%v)
     FormatNegative string // format string for negative values (optional / default: strings.Replace(strings.Replace(accounting.Format, "-", "", -1), "%v", "-%v", -1))
     FormatZero     string // format string for zero values (optional / default: Format)
+    IndianGrouping bool   // group digits in pairs to the left of the last three (e.g. 12,34,567)
 }
 ```
 
@@ -96,6 +97,7 @@ Decimal        | string | decimal separator | . | ,
 Format         | string | simple format string allows control of symbol position (%v = value, %s = symbol) | %s%v | %s %v
 FormatNegative | string | format string for negative values | strings.Replace(strings.Replace(accounting.Format, "-", "", -1), "%v", "-%v", -1)) | %s (%v)
 FormatZero     | string | format string for zero values | Format | %s --
+IndianGrouping | bool | use Indian digit grouping | false | true
 
 **Examples:**
 
@@ -114,6 +116,15 @@ ac = accounting.Accounting{Symbol: "GBP", Precision: 0,
 ```
 
 Unlike DefaultAccounting, NewAccounting does not replace blank values with the defaults above. For example, a blank formatZero formats zero as an empty string. To get the defaults, use DefaultAccounting or the Accounting struct. (FormatMoneyDecimal and FormatMoneyBigFloat are an exception: they fill in the defaults, which also changes the Accounting for later calls.)
+
+To use Indian digit grouping with any of the `FormatMoney` methods, set `IndianGrouping` on the formatter. The currency symbol alone does not select a grouping style.
+
+```Go
+ac := accounting.DefaultAccounting("₹", 2)
+fmt.Println(ac.FormatMoney(1234567)) // ₹1,234,567.00
+ac.IndianGrouping = true
+fmt.Println(ac.FormatMoney(1234567)) // ₹12,34,567.00
+```
 
 ## SetThousandSeparator(str string)
 
