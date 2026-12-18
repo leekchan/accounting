@@ -11,7 +11,7 @@ import (
 	"github.com/shopspring/decimal"
 )
 
-func formatNumberString(x string, precision int, thousand string, decimalStr string) string {
+func formatNumberString(x string, indianGrouping bool, thousand string, decimalStr string) string {
 	lastIndex := strings.Index(x, ".") - 1
 
 	if lastIndex < 0 {
@@ -21,14 +21,18 @@ func formatNumberString(x string, precision int, thousand string, decimalStr str
 	var buffer []byte
 	var strBuffer bytes.Buffer
 
+	groupSize := 3
 	j := 0
 	for i := lastIndex; i >= 0; i-- {
 		j++
 		buffer = append(buffer, x[i])
 
-		if j == 3 && i > 0 && !(i == 1 && x[0] == '-') {
+		if j == groupSize && i > 0 && !(i == 1 && x[0] == '-') {
 			buffer = append(buffer, ',')
 			j = 0
+			if indianGrouping {
+				groupSize = 2
+			}
 		}
 	}
 
@@ -55,21 +59,19 @@ func formatNumberString(x string, precision int, thousand string, decimalStr str
 // (supported value types : int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64, *big.Rat)
 // (also supported value types : decimal.Decimal, *decimal.Decimal *apd.Decimal)
 func FormatNumber(value interface{}, precision int, thousand string, decimalStr string) string {
+	return formatNumberString(numberString(value, precision), false, thousand, decimalStr)
+}
+
+func numberString(value interface{}, precision int) string {
 	v := reflect.ValueOf(value)
 	var x string
 	switch v.Kind() {
 	case reflect.Int, reflect.Int8, reflect.Int16, reflect.Int32, reflect.Int64:
-		x = fmt.Sprintf("%d", v.Int())
-		if precision > 0 {
-			x += "." + strings.Repeat("0", precision)
-		}
+		x = padFraction(fmt.Sprintf("%d", v.Int()), precision)
 	case reflect.Uint, reflect.Uint8, reflect.Uint16, reflect.Uint32, reflect.Uint64:
-		x = fmt.Sprintf("%d", v.Uint())
-		if precision > 0 {
-			x += "." + strings.Repeat("0", precision)
-		}
+		x = padFraction(fmt.Sprintf("%d", v.Uint()), precision)
 	case reflect.Float32, reflect.Float64:
-		x = fmt.Sprintf(fmt.Sprintf("%%.%df", precision), v.Float())
+		x = float64String(v.Float(), precision)
 	case reflect.Struct:
 		switch v.Type().String() {
 		case "decimal.Decimal":
@@ -82,10 +84,7 @@ func FormatNumber(value interface{}, precision int, thousand string, decimalStr 
 		case "*big.Rat":
 			x = value.(*big.Rat).FloatString(precision)
 		case "*apd.Decimal":
-			v := value.(*apd.Decimal)
-			d := apd.New(0, 0)
-			apd.BaseContext.WithPrecision(uint32(v.NumDigits()) + uint32(precision)).Quantize(d, v, int32(-precision))
-			x = d.Text('f')
+			x = bigDecimalString(value.(*apd.Decimal), precision)
 		case "*decimal.Decimal":
 			x = value.(*decimal.Decimal).StringFixed(int32(precision))
 		default:
@@ -95,7 +94,14 @@ func FormatNumber(value interface{}, precision int, thousand string, decimalStr 
 		panic("Unsupported type - " + v.Type().String() + " - kind " + v.Kind().String())
 	}
 
-	return formatNumberString(x, precision, thousand, decimalStr)
+	return x
+}
+
+func padFraction(digits string, precision int) string {
+	if precision > 0 {
+		return digits + "." + strings.Repeat("0", precision)
+	}
+	return digits
 }
 
 // FormatNumberInt only supports int value. It is faster than FormatNumber,
@@ -133,25 +139,33 @@ func FormatNumberInt(x int, precision int, thousand string, decimalStr string) s
 // FormatNumberFloat64 only supports float64 value.
 // It is faster than FormatNumber, because it does not do any runtime type evaluation.
 func FormatNumberFloat64(x float64, precision int, thousand string, decimalStr string) string {
-	return formatNumberString(fmt.Sprintf(fmt.Sprintf("%%.%df", precision), x), precision, thousand, decimalStr)
+	return formatNumberString(float64String(x, precision), false, thousand, decimalStr)
+}
+
+func float64String(x float64, precision int) string {
+	return fmt.Sprintf(fmt.Sprintf("%%.%df", precision), x)
 }
 
 // FormatNumberBigRat only supports *big.Rat value.
 // It is faster than FormatNumber, because it does not do any runtime type evaluation.
 func FormatNumberBigRat(x *big.Rat, precision int, thousand string, decimalStr string) string {
-	return formatNumberString(x.FloatString(precision), precision, thousand, decimalStr)
+	return formatNumberString(x.FloatString(precision), false, thousand, decimalStr)
 }
 
 // FormatNumberBigDecimal only supports *apd.Decimal value.
 // It is faster than FormatNumber, because it does not do any runtime type evaluation.
 func FormatNumberBigDecimal(x *apd.Decimal, precision int, thousand string, decimalStr string) string {
+	return formatNumberString(bigDecimalString(x, precision), false, thousand, decimalStr)
+}
+
+func bigDecimalString(x *apd.Decimal, precision int) string {
 	d := apd.New(0, 0)
 	apd.BaseContext.WithPrecision(uint32(x.NumDigits()) + uint32(precision)).Quantize(d, x, int32(-precision))
-	return formatNumberString(d.Text('f'), precision, thousand, decimalStr)
+	return d.Text('f')
 }
 
 // FormatNumberDecimal only supports decimal.Decimal value.
 // It is faster than FormatNumber, because it does not do any runtime type evaluation.
 func FormatNumberDecimal(x decimal.Decimal, precision int, thousand string, decimalStr string) string {
-	return formatNumberString(x.StringFixed(int32(precision)), precision, thousand, decimalStr)
+	return formatNumberString(x.StringFixed(int32(precision)), false, thousand, decimalStr)
 }

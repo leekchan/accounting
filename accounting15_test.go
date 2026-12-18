@@ -23,3 +23,8 @@ func TestFormatMoneyBigFloat(t *testing.T) {
 	AssertEqual(t, accounting.FormatMoneyBigFloat(big.NewFloat(-5000.0)), "GBP (5,000)")
 	AssertEqual(t, accounting.FormatMoneyBigFloat(big.NewFloat(0.0)), "GBP --")
 }
+
+func TestFormatMoneyBigFloatIndianGrouping(t *testing.T) {
+	ac := Accounting{Symbol: "₹", Precision: 2, IndianGrouping: true}
+	AssertEqual(t, ac.FormatMoneyBigFloat(big.NewFloat(1234567.5)), "₹12,34,567.50")
+}

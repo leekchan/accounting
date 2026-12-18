@@ -10,6 +10,5 @@ import (
 // because it does not do any runtime type evaluation.
 func (accounting *Accounting) FormatMoneyBigFloat(value *big.Float) string {
 	accounting.init()
-	formattedNumber := FormatNumberBigFloat(value, accounting.Precision, accounting.Thousand, accounting.Decimal)
-	return accounting.formatMoneyString(formattedNumber)
+	return accounting.formatMoneyString(value.Text('f', accounting.Precision))
 }
