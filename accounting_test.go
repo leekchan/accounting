@@ -192,8 +192,23 @@ func TestIndianGrouping(t *testing.T) {
 	AssertEqual(t, ac.FormatMoney(100000), "₹1,00,000")
 	AssertEqual(t, ac.FormatMoney(1000000), "₹10,00,000")
 	AssertEqual(t, ac.FormatMoney(10000000), "₹1,00,00,000")
-	AssertEqual(t, ac.FormatMoneyInt(-123456789), "-₹12,34,56,789")
-	AssertEqual(t, ac.FormatMoneyInt(-12345), "-₹12,345")
+	for _, tc := range []struct {
+		value int
+		want  string
+	}{
+		{-123456789, "-₹12,34,56,789"},
+		{-1234567, "-₹12,34,567"},
+		{-123456, "-₹1,23,456"},
+		{-100000, "-₹1,00,000"},
+		{-12345, "-₹12,345"},
+		{1000, "₹1,000"},
+		{12345, "₹12,345"},
+	} {
+		AssertEqual(t, ac.FormatMoneyInt(tc.value), tc.want)
+	}
+	AssertEqual(t, ac.FormatMoney(uint(123456)), "₹1,23,456")
+	amount := decimal.New(1234567, 0)
+	AssertEqual(t, ac.FormatMoney(&amount), "₹12,34,567")
 
 	ac = NewAccounting("INR", 2, "·", ",", "%v %s", "(%v %s)", "—")
 	ac.IndianGrouping = true
